@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow users to read/write their own user document
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      // Allow users to update only specific fields in their own document
+      allow update: if request.auth.uid == userId && 
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'photoURL',
+          'lastLoginDate',
+          'streakCount',
+          'lessonsCompleted',
+          'badges',
+          'points',
+          'updatedAt'
+        ]);
+    }
+    
+    // Public read access to lessons
+    match /lessons/{lessonId} {
+      allow read: if true;
+      allow write: if false; // Only admins can write to lessons
+    }
+    
+    // Public read access to badges
+    match /badges/{badgeId} {
+      allow read: if true;
+      allow write: if false; // Only admins can write to badges
+    }
+    
+    // Users can read/write their own tree plantation records
+    match /treePlantations/{document=**} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && 
+                   request.resource.data.userId == request.auth.uid;
+    }
+    
+    // Default deny all other operations
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
